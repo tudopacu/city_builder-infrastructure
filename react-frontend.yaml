@@ -1,5 +1,5 @@
 appName: react-frontend
-image: ghcr.io/tudopacu/city_builder-site:4a8d4b51df97e74c5ded5bb4554ea8d512b97144
+image: ghcr.io/tudopacu/city_builder-site:d04ccc62eb7be91fbeca834b038004c1899faa20
 containerPort: 80
 hostPort: 8082
 replicas: 1
