@@ -1,5 +1,5 @@
 appName: phaser-game
-image: ghcr.io/tudopacu/city_builder-game:c60a10b3192afa16d1e28c01ec1b52b181d51903
+image: ghcr.io/tudopacu/city_builder-game:bfada73bf5cbe2b24aba379d2da8c42728b52839
 containerPort: 80
 hostPort: 8083
 replicas: 1
