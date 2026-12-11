@@ -1,5 +1,5 @@
 appName: golang-api
-image: ghcr.io/tudopacu/city_builder-api:648f7190f72bf0a260d3d48802bf28765ff7e711
+image: ghcr.io/tudopacu/city_builder-api:afadd6fc5d54bd55bf95f117de8a5429d19885fc
 containerPort: 8081
 hostPort: 8081
 replicas: 1
