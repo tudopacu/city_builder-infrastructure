@@ -1,0 +1,72 @@
+// =============================================================================
+// architecture.adl  -  city_builder-infrastructure (Infrastructure)
+// =============================================================================
+// System view : /Users/tpascu/Personal/architecture.adl  (component Infrastructure)
+// Evidence    : this repo's working tree as of 2026-12-17 (clean except this file).
+// Notation    : Acme-style ADL, see the system file for keywords.
+// =============================================================================
+
+System Infrastructure = {
+  Property purpose = "Declares what runs on the home cluster (CityBuilderSrv, from Chart.yaml) and applies it with Helm from GitHub Actions.";
+  Property chart = "charts/universal-app (apiVersion v2, chart version 1.0.0).";
+  Property runner = "Self-hosted GitHub Actions runner (runs-on: self-hosted).";
+  Property triggers = "push to master, or repository_dispatch 'update-image' from an app repo.";
+  Property secrets = "INFRA_PAT (checkout with persisted credentials, used for the push back to master). Kubernetes secret 'app-credentials' is referenced by go-api and yii2-cms.";
+
+  Component Chart = {
+    Property templates = "templates/deployment.yaml (the app image, an optional migration container when migrationCommand is set, envFrom secretRef when useSecrets is set, and the env list) and templates/service.yaml (ClusterIP; Service port = hostPort, targetPort = containerPort). Those are the only two templates.";
+    Property defaults = "values.yaml: nginx:alpine, containerPort 80, hostPort 8080, replicas 1, env []";
+  };
+
+  Component AppValues = {
+    Property files = "go-api.yaml, phaser-game.yaml, react-frontend.yaml, static-assets.yaml, yii2-cms.yaml";
+    Property fields = "appName, image (ghcr.io/tudopacu/<repo>:<sha>), containerPort, hostPort, replicas, useSecrets, env, migrationCommand";
+    Property placements = "golang-api 8081, yii2-cms 8080, react-frontend 8082, phaser-game 8083, static-assets 8084";
+    Property currentImages = "Each file's image line is a valid ghcr.io/tudopacu/city_builder-<repo>:<sha> as of 2026-12-17.";
+  };
+
+  Component Workflow = {
+    Property file = ".github/workflows/main-deploy.yml";
+    Property steps = "On repository_dispatch: check out <app>.yaml from master, rewrite its image: line with the payload's image (sed), commit as 'Infra Bot' with the message 'automation: upgrade <app> image to <image>', pull --rebase, push to master. Then helm upgrade --install for all five apps.";
+    Property note = "Every run upgrades all five releases, including unchanged ones. The commit is pushed with INFRA_PAT, which should start this workflow again (a second helm run per image update).";
+    Port deploy;
+  };
+
+  // ---------------------------------------------------------------------------
+  // Connectors
+  // ---------------------------------------------------------------------------
+
+  Connector AppReleaseEvent = {
+    Property protocol = "repository_dispatch, event type update-image, client_payload {app, image}";
+    Property senders = "city_builder-api (go-api), city_builder-game (phaser-game), city_builder-site (react-frontend), city_builder-cms (yii2-cms), city_builder-static (static-assets).";
+    Property appToFile = "The payload's app is the values file name: go-api -> go-api.yaml (Helm release golang-api), phaser-game, react-frontend, yii2-cms, static-assets.";
+    Role producer;   // app repos
+    Role consumer;   // Workflow.deploy
+  };
+
+  Attachments {
+    Workflow.deploy to AppReleaseEvent.consumer;
+  };
+
+  // ---------------------------------------------------------------------------
+  // Drift and security findings
+  // ---------------------------------------------------------------------------
+
+  Drift InfraDrift = {
+    Property plaintextSecret = "go-api.yaml holds JWT_SECRET in plain text in the env list. Move it to app-credentials, and rotate it. Its value is in git history, so treat it as exposed.";
+    Property placeholderCookieKey = "yii2-cms.yaml has COOKIE_VALIDATION_KEY set to a placeholder string. The CMS reads a different, literal key in config/web.php (see city_builder-cms).";
+    Property devValues = "yii2-cms.yaml runs YII_ENV=dev and YII_DEBUG=1.";
+    Property migrationOnEveryDeploy = "yii2-cms migrationCommand runs php yii migrate on each helm upgrade. Confirm this is intended.";
+    Property dispatchImageBug = "city_builder-api's dispatch payload is malformed (repeats the repo path). This workflow writes it as-is into go-api.yaml, so the next go-api deploy would fail to pull. Fix the sender; this workflow has no check.";
+    Property sedUnanchored = "sed -i \"s|image:.*|image: ...|\" rewrites every line containing 'image:', not only the top-level one. Safe today because each file has one such line.";
+    Property noProbes = "The chart templates were read for env, secrets and migration handling. Resource limits and health probes were not checked.";
+  };
+
+  // ---------------------------------------------------------------------------
+  // Constraints
+  // ---------------------------------------------------------------------------
+
+  Constraint ImageTagIsSha = "Each image tag is a full commit sha from ghcr.io/tudopacu. Never deploy :latest.";
+  Constraint OneImageLine = "Each <app>.yaml keeps exactly one image: line. The workflow's sed rewrites every such line.";
+  Constraint SecretsByReference = "Secrets go in Kubernetes secrets and are referenced with useSecrets. No secret values in values files.";
+  Constraint NoDirectKubectl = "No kubectl apply or delete outside the GitHub Actions workflow unless the user asks (AGENTS.md).";
