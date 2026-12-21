@@ -1,5 +1,5 @@
 appName: static-assets
-image: ghcr.io/tudopacu/city_builder-static:48b4bc4c3bcc183de1de2a8a7a9610fdf5eb0bfd
+image: ghcr.io/tudopacu/city_builder-static:c969caa8ef34aa3ac3afc954ad1a1d7c1a2ebc2f
 containerPort: 80
 hostPort: 8084
 replicas: 1
